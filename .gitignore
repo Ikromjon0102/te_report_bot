@@ -1,0 +1,33 @@
+# Virtual Environment
+venv/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environment Variables & Tokens
+.env
+
+# Database
+*.sqlite3
+*.sqlite3-journal
+*.db
+
+# Telethon / MTProto session files
+*.session
+*.session-journal
+
+# Temporary / Exports
+result.json
+*.xlsx
+*.log
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

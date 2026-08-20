@@ -1,0 +1,15 @@
+[Unit]
+Description=Telegram Contract & Report Bot Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/var/www/te_report_bot
+ExecStart=/var/www/te_report_bot/venv/bin/python bot.py
+Restart=always
+RestartSec=10
+EnvironmentFile=/var/www/te_report_bot/.env
+
+[Install]
+WantedBy=multi-user.target

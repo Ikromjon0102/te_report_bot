@@ -1,0 +1,11 @@
+version: '3.8'
+
+services:
+  te_report_bot:
+    build: .
+    container_name: te_report_bot
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - ./bot_database.sqlite3:/app/bot_database.sqlite3
