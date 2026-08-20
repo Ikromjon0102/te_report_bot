@@ -77,7 +77,7 @@ async def run_tests():
     # 3. Add to Database
     chat_id = -5411482257
     chat_title = "Ishonch uchun"
-    await db.register_group(chat_id, chat_title)
+    await db.register_group(chat_id, chat_title, report_time="21:30")
 
     for idx, tm in enumerate(test_messages, 1):
         parsed = parse_contract_message(tm["raw"])
@@ -162,7 +162,7 @@ async def run_tests():
 
     # 8. Test Multi-Group Admin Isolation
     group2_id = -1002217798104
-    await db.register_group(group2_id, "Daily routine")
+    await db.register_group(group2_id, "Daily routine", report_time="20:00")
     admin2_id = 998877
     await db.register_group_admin(group2_id, admin2_id, "Ergashev Ikromjon", "Ergashev_Ikromjon")
 
@@ -170,16 +170,27 @@ async def run_tests():
     assert len(admin2_groups) == 1
     assert admin2_groups[0]["chat_id"] == group2_id
 
-    # Admin 2 requests monthly report for their group
     summary_admin2, _ = await get_monthly_report(db, year=2026, month=8, chat_id=admin2_groups[0]["chat_id"])
     assert summary_admin2.total_contracts == 0, f"Admin 2 should see 0 contracts in Daily routine, got {summary_admin2.total_contracts}"
     print(f"[OK] 8. Guruh admini izolyatsiyasi to'g'ri ishladi: Admin2 boshqa guruh shartnomalarini ko'ra olmaydi.")
 
-    # 9. Test Overall Stats after Import
+    # 9. Test Dynamic Per-Group Report Time Scheduler Filtering
+    g_2000 = await db.get_groups_by_report_time("20:00")
+    assert len(g_2000) == 1 and g_2000[0]["chat_title"] == "Daily routine"
+
+    g_2130 = await db.get_groups_by_report_time("21:30")
+    assert len(g_2130) == 1 and g_2130[0]["chat_title"] == "Ishonch uchun"
+
+    await db.update_group_settings(group2_id, report_time="22:30")
+    g_2230 = await db.get_groups_by_report_time("22:30")
+    assert len(g_2230) == 1 and g_2230[0]["chat_id"] == group2_id
+    print(f"[OK] 9. Har bir guruh uchun moslashuvchan avto-hisobot vaqti va dinamik filterlash to'g'ri ishladi.")
+
+    # 10. Test Overall Stats
     overall = await db.get_db_overall_summary()
-    assert overall["total_contracts"] == 6  # 4 previous + 2 imported
+    assert overall["total_contracts"] == 6
     assert overall["total_groups"] == 2
-    print(f"[OK] 9. Umumiy statistika: Jami {overall['total_contracts']} ta shartnoma, {overall['total_amount']:,} so'm, {overall['total_groups']} ta guruh.")
+    print(f"[OK] 10. Umumiy statistika: Jami {overall['total_contracts']} ta shartnoma, {overall['total_amount']:,} so'm, {overall['total_groups']} ta guruh.")
 
     # Cleanup test DB
     if os.path.exists(TEST_DB_PATH):

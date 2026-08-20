@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from typing import Optional
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import pytz
@@ -13,35 +14,38 @@ scheduler = AsyncIOScheduler(timezone=pytz.timezone(config.TIMEZONE))
 
 async def send_daily_auto_reports(bot, db: Database):
     """
-    Cron job function that fires every day at configured time (e.g. 22:00 Tashkent time).
-    Sends the daily report to each active group and to bot administrators.
+    Cron job function that fires every minute.
+    Checks which active groups are scheduled for the current HH:MM time and sends their daily reports.
     """
-    logger.info("Executing daily automated reports job...")
-    
+    tz = pytz.timezone(config.TIMEZONE)
+    current_time = datetime.now(tz).strftime("%H:%M")
+
     try:
-        active_groups = await db.get_active_groups()
-        
-        # 1. Send report to each registered group
-        for g in active_groups:
+        groups_to_notify = await db.get_groups_by_report_time(current_time)
+        if not groups_to_notify:
+            return
+
+        logger.info(f"Executing daily auto-report for {len(groups_to_notify)} group(s) scheduled at {current_time}...")
+        for g in groups_to_notify:
             chat_id = g['chat_id']
             chat_title = g.get('chat_title', '')
             try:
                 summary, report_text = await get_daily_report(db, chat_id=chat_id, chat_title=chat_title)
                 
-                header_msg = "🔔 <b>KUNLIK AVTOMATIK HISOBOT (22:00)</b>\n\n" + report_text
+                header_msg = f"🔔 <b>KUNLIK AVTOMATIK HISOBOT ({current_time})</b>\n\n" + report_text
                 await bot.send_message(
                     chat_id=chat_id,
                     text=header_msg,
                     parse_mode="HTML"
                 )
-                logger.info(f"Daily report sent successfully to group {chat_title} ({chat_id})")
+                logger.info(f"Daily report sent successfully to group '{chat_title}' ({chat_id}) at {current_time}")
             except Exception as ge:
                 logger.warning(f"Could not send report to group {chat_id}: {ge}")
 
-        # 2. Send overall total report to bot admins
-        if config.ADMIN_IDS:
+        # Send overall daily summary to SuperAdmin if current_time is default 22:00
+        if current_time == config.DEFAULT_REPORT_TIME and config.ADMIN_IDS:
             summary, admin_report_text = await get_daily_report(db, chat_title="Barcha guruhlar jami")
-            admin_msg = "🔔 <b>KUNLIK UMUMIY SAVDO HISOBOTI (ADMIN UCHUN)</b>\n\n" + admin_report_text
+            admin_msg = "🔔 <b>KUNLIK UMUMIY SAVDO HISOBOTI (SUPERADMIN UCHUN)</b>\n\n" + admin_report_text
             for admin_id in config.ADMIN_IDS:
                 try:
                     await bot.send_message(
@@ -56,20 +60,14 @@ async def send_daily_auto_reports(bot, db: Database):
         logger.error(f"Error in send_daily_auto_reports: {e}", exc_info=True)
 
 def setup_scheduler(bot, db: Database, report_time: str = config.DEFAULT_REPORT_TIME):
-    """Configures and starts the AsyncIOScheduler."""
-    try:
-        hour, minute = map(int, report_time.split(':'))
-    except Exception:
-        hour, minute = 22, 0
-
+    """Configures and starts the AsyncIOScheduler running every minute."""
     if scheduler.get_job('daily_report_job'):
         scheduler.remove_job('daily_report_job')
 
     scheduler.add_job(
         send_daily_auto_reports,
         'cron',
-        hour=hour,
-        minute=minute,
+        minute='*',
         args=[bot, db],
         id='daily_report_job',
         replace_existing=True
@@ -77,10 +75,9 @@ def setup_scheduler(bot, db: Database, report_time: str = config.DEFAULT_REPORT_
     
     if not scheduler.running:
         scheduler.start()
-        logger.info(f"Scheduler started with daily report time: {hour:02d}:{minute:02d} ({config.TIMEZONE})")
+        logger.info(f"Dynamic Minute Scheduler started ({config.TIMEZONE})")
     else:
-        logger.info(f"Scheduler updated with new report time: {hour:02d}:{minute:02d} ({config.TIMEZONE})")
+        logger.info(f"Dynamic Minute Scheduler updated ({config.TIMEZONE})")
 
 def update_schedule_time(bot, db: Database, new_time: str):
     setup_scheduler(bot, db, new_time)
-

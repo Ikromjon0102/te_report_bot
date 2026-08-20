@@ -213,6 +213,24 @@ class Database:
             rows = await cursor.fetchall()
             return [dict(r) for r in rows]
 
+    async def get_groups_by_report_time(self, report_time: str) -> List[Dict[str, Any]]:
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute(
+                'SELECT * FROM registered_groups WHERE is_active = 1 AND report_time = ?',
+                (report_time,)
+            )
+            rows = await cursor.fetchall()
+            return [dict(r) for r in rows]
+
+    async def get_group(self, chat_id: int) -> Optional[Dict[str, Any]]:
+        c_chat_id = normalize_chat_id(chat_id)
+        async with aiosqlite.connect(self.db_path) as db:
+            db.row_factory = aiosqlite.Row
+            cursor = await db.execute('SELECT * FROM registered_groups WHERE chat_id = ?', (c_chat_id,))
+            row = await cursor.fetchone()
+            return dict(row) if row else None
+
     async def get_active_groups(self) -> List[Dict[str, Any]]:
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
