@@ -13,7 +13,7 @@ from services.excel_service import create_excel_report
 import config
 
 def is_user_super_admin(user_id: int) -> bool:
-    return user_id in config.ADMIN_IDS if config.ADMIN_IDS else True
+    return bool(config.ADMIN_IDS and user_id in config.ADMIN_IDS)
 
 async def resolve_target_chat(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Tuple[Optional[int], Optional[str]]:
     """

@@ -13,7 +13,7 @@ import config
 logger = logging.getLogger(__name__)
 
 def is_user_super_admin(user_id: int) -> bool:
-    return user_id in config.ADMIN_IDS if config.ADMIN_IDS else True
+    return bool(config.ADMIN_IDS and user_id in config.ADMIN_IDS)
 
 def get_admin_main_keyboard(is_super: bool = False, managed_groups: list = None) -> InlineKeyboardMarkup:
     keyboard = [
